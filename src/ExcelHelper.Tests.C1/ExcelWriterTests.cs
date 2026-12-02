@@ -66,6 +66,7 @@ namespace ExcelHelper.Tests
                     excel.SetRowHeight(1, 600);
                     excel.SetColumnWidth(1, 500);
                     excel.SetColumnWidth(11, 700);
+                    excel.SetColumnWidth(9, 0);
 
                     // Change to third sheet and write a cell
                     excel.ChangeSheet(2);
@@ -84,14 +85,22 @@ namespace ExcelHelper.Tests
                         ClassicAssert.AreEqual(true, sheet.Columns[7].Style.Font.Italic);
                         ClassicAssert.AreEqual(24.0, sheet.Columns[7].Style.Font.SizeInPoints);
 
-                        // Check some automatically sized column widths
-                        ClassicAssert.AreEqual(2655, sheet.Columns[2].Width);
-                        ClassicAssert.AreEqual(5541, sheet.Columns[4].Width);
+                        // Check some automatically sized column widths against the widths Excel 365 AutoFit picks
+                        // for the same cells, in pixels
+                        ClassicAssert.AreEqual(171, ExcelPixels(book, sheet.Columns[2].Width));
+                        ClassicAssert.AreEqual(365, ExcelPixels(book, sheet.Columns[4].Width));
+
+                        // A column of formulas has nothing to measure, so its width is not set and Excel uses the
+                        // default width, rather than a width of zero that would hide it
+                        ClassicAssert.AreEqual(-1, sheet.Columns[10].Width);
 
                         // Verify the overridden row and column sizes
                         ClassicAssert.AreEqual(600, sheet.Rows[1].Height);
-                        ClassicAssert.AreEqual(495, sheet.Columns[1].Width);
+                        ClassicAssert.AreEqual(500, sheet.Columns[1].Width);
                         ClassicAssert.AreEqual(700, sheet.Columns[11].Width);
+
+                        // A width of zero hides the column
+                        ClassicAssert.AreEqual(0, sheet.Columns[9].Width);
 
                         // Verify first row
                         ClassicAssert.AreEqual("one", sheet[0, 0].Value);
@@ -142,6 +151,20 @@ namespace ExcelHelper.Tests
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Converts a column width read by C1 to the width in pixels Excel shows, with the default Calibri 11 font,
+        /// whose digits are 7 pixels wide
+        /// </summary>
+        private static int ExcelPixels(
+            C1XLBook book,
+            int twips)
+        {
+            // C1 converts the width in the file to twips with its own width for a character
+            const int digitWidth = 7;
+            var fileWidth = (double)twips / book.TwipsPerChar;
+            return (int)Math.Truncate((256 * fileWidth + Math.Truncate(128.0 / digitWidth)) / 256 * digitWidth);
         }
 
         [Test]

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Generates ExcelHelper\TextMeasurement\FontWidths.bin from the fonts installed on this Windows machine.
+       Only needed when the table changes; the libraries just embed the generated file. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <IsPackable>false</IsPackable>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\ExcelHelper\TextMeasurement\FontWidthTable.cs">
+      <Link>FontWidthTable.cs</Link>
+    </Compile>
+    <Compile Include="..\ExcelHelper\TextMeasurement\FontFaceWidths.cs">
+      <Link>FontFaceWidths.cs</Link>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Drawing.Common">
+      <Version>8.0.34</Version>
+    </PackageReference>
+  </ItemGroup>
+</Project>

@@ -40,6 +40,17 @@ namespace ExcelHelper
         /// </summary>
         public IExcelConfiguration Configuration => _configuration;
 
+#if NET
+        /// <summary>
+        /// ExcelDataReader needs the legacy code page encodings (such as 1252) to read the binary formats,
+        /// and .NET only provides them once the code pages provider is registered.
+        /// </summary>
+        static ExcelReader()
+        {
+            System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+        }
+#endif
+
         /// <summary>
         /// Creates a new Excel stream using the given <see cref="Stream"/>.
         /// </summary>
@@ -157,6 +168,11 @@ namespace ExcelHelper
                 // To ensure DateTime values make sense in any culture, we render them in ISO 8601 format
                 if (type == typeof(DateTime)) {
                     return ((DateTime)value).ToString("o");
+                }
+
+                // Round time spans the same way the TimeSpan converter does, so every runtime gives the same text
+                if (value is TimeSpan timeSpan) {
+                    return TimeSpanConverter.RoundToMilliseconds(timeSpan).ToString();
                 }
 
                 // TODO: We currently do not have a way to get real formatting out of the Excel file cell,

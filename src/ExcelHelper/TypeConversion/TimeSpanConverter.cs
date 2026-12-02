@@ -24,6 +24,31 @@ namespace ExcelHelper.TypeConversion
         }
 
         /// <summary>
+        /// Rounds a time span read from Excel to the nearest millisecond, with halves rounded away from zero.
+        /// Excel stores time spans as fractional days. .NET Framework rounds those to the nearest millisecond,
+        /// but .NET Core 3.0 and later keep the full precision of the double, so 4.005 seconds comes back as
+        /// 4.0049999. Rounding here makes every runtime give the same value.
+        /// </summary>
+        /// <param name="value">The time span to round.</param>
+        /// <returns>The rounded time span.</returns>
+        /// <exception cref="OverflowException">The rounded value is outside the range of <see cref="TimeSpan"/>.</exception>
+        internal static TimeSpan RoundToMilliseconds(
+            TimeSpan value)
+        {
+            var ticks = value.Ticks;
+            var remainder = ticks % TimeSpan.TicksPerMillisecond;
+            ticks -= remainder;
+            checked {
+                if (remainder >= TimeSpan.TicksPerMillisecond / 2) {
+                    ticks += TimeSpan.TicksPerMillisecond;
+                } else if (remainder <= -TimeSpan.TicksPerMillisecond / 2) {
+                    ticks -= TimeSpan.TicksPerMillisecond;
+                }
+            }
+            return new TimeSpan(ticks);
+        }
+
+        /// <summary>
         /// Converts an Excel value to an object.
         /// </summary>
         /// <param name="options">The options to use when converting.</param>
@@ -37,7 +62,7 @@ namespace ExcelHelper.TypeConversion
                 // ClosedXML can store time spans natively in Excel
                 var type = excelValue.GetType();
                 if (type == typeof(TimeSpan)) {
-                    return excelValue;
+                    return RoundToMilliseconds((TimeSpan)excelValue);
                 } else if (type == typeof(DateTime)) {
                     // ExcelDataReader reads TimeSpans as DateTime values
                     var dt = (DateTime)excelValue;

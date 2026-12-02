@@ -26,6 +26,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ExcelHelper.Tests.C1", "Exc
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MemoryTest.C1", "MemoryTest.C1\MemoryTest.C1.csproj", "{C7B6E41C-496B-433A-9198-34D744D3AE08}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FontWidthGenerator", "FontWidthGenerator\FontWidthGenerator.csproj", "{D145A121-8A91-4CFA-BF88-CCAB0338F322}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -56,6 +58,10 @@ Global
 		{C7B6E41C-496B-433A-9198-34D744D3AE08}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{C7B6E41C-496B-433A-9198-34D744D3AE08}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{C7B6E41C-496B-433A-9198-34D744D3AE08}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D145A121-8A91-4CFA-BF88-CCAB0338F322}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D145A121-8A91-4CFA-BF88-CCAB0338F322}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D145A121-8A91-4CFA-BF88-CCAB0338F322}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D145A121-8A91-4CFA-BF88-CCAB0338F322}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

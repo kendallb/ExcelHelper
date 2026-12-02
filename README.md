@@ -26,6 +26,44 @@ To install ExcelHelper, run the following command in the Package Manager Console
 
     PM> Install-Package AMain.ExcelHelper
 
+There is also a version built on the commercial C1.Excel library from Mescius:
+
+    PM> Install-Package AMain.ExcelHelper.C1
+
+## Supported frameworks
+
+| Package                | .NET Framework | .NET 8            |
+|------------------------|----------------|-------------------|
+| AMain.ExcelHelper      | 4.6.2 or later | net8.0, on any OS |
+| AMain.ExcelHelper.C1   | 4.8 or later   | net8.0, on any OS |
+
+## Column and row sizing
+
+Both writers size columns to fit their contents the way Excel's AutoFit does, without System.Drawing or the fonts
+being installed. They use a built in table of the character widths Windows GDI gives for 12 common fonts (Arial,
+Arial Narrow, Calibri, Calibri Light, Cambria, Consolas, Courier New, Georgia, Segoe UI, Tahoma, Times New Roman and
+Verdana) in every style from 6 to 36 points. Widths are usually within a pixel of Excel's. Other fonts are measured as
+Calibri, larger sizes are scaled, and East Asian text is estimated, so those can be a few pixels off.
+
+Excel shows a cell on one line unless it wraps text, which the writers do not turn on, so a line break in a cell does
+not make the column narrower or the row taller.
+
+The table is `src/ExcelHelper/TextMeasurement/FontWidths.bin`. To add a font or regenerate it, edit the list in
+`src/FontWidthGenerator/Program.cs` and run this on Windows with the fonts installed:
+
+    cd src
+    dotnet run --project FontWidthGenerator -- ExcelHelper\TextMeasurement\FontWidths.bin
+
+## Building and testing
+
+Build the solution in `src` with Visual Studio 2022, Rider, or the `dotnet` CLI. The tests run on both .NET Framework
+and .NET 8:
+
+    cd src
+    dotnet test ExcelHelper.sln
+
+The C1 tests need an activated C1 license on the build machine (see License below).
+
 ## Documentation
 
 TODO: This needs to be done

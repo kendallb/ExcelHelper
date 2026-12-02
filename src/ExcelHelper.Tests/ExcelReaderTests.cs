@@ -41,9 +41,9 @@ namespace ExcelHelper.Tests
         {
             using (var stream = new MemoryStream()) {
                 // Create some test data to parse
-                const double n = 1.2;
+                double n = 1.2;
                 const int nsi = 3;
-                const double ns = 2.1;
+                double ns = 2.1;
                 var d = DateTime.Today;
                 const char c = 'c';
                 var guid = Guid.NewGuid();
@@ -135,8 +135,7 @@ namespace ExcelHelper.Tests
 
                     // Test TimeSpan
                     ClassicAssert.AreEqual(ts, excel.GetColumn<TimeSpan>(11));
-                    // TODO: This won't work until ExcelDataReader is changed to natively parse TimeSpans
-                    //Assert.AreEqual(ts.ToString(), excel.GetColumn<string>(11));
+                    ClassicAssert.AreEqual(ts.ToString(), excel.GetColumn<string>(11));
                     ClassicAssert.AreEqual(ts, excel.GetColumn<TimeSpan>(12));
                     ClassicAssert.AreEqual(ts.ToString(), excel.GetColumn<string>(12));
                     ClassicAssert.AreEqual(ts, excel.GetColumn<TimeSpan>(13));

@@ -28,13 +28,15 @@ namespace ExcelHelper.Configuration
         bool HeaderIsBold { get; set; }
 
         /// <summary>
-        /// Gets or sets a value indicating if the Excel file columns should be auto sized.
-        /// Default is false.
+        /// Gets or sets a value indicating if the Excel file columns should be auto sized to fit their
+        /// content, the way Excel's AutoFit does.
+        /// Default is true.
         /// </summary>
         bool AutoSizeColumns { get; set; }
 
         /// <summary>
-        /// Gets or sets a value indicating the maximum column width for auto column sizing in twips
+        /// Gets or sets a value indicating the maximum column width for auto column sizing, in
+        /// characters as Excel shows column widths, or in pixels for ExcelHelper.C1. Default is no limit.
         /// </summary>
         double MaxColumnWidth { get; set; }
 

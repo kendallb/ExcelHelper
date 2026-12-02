@@ -47,7 +47,8 @@ namespace ExcelHelper.Configuration
         }
 
         /// <summary>
-        /// Gets or sets a value indicating if the Excel file columns should be auto sized.
+        /// Gets or sets a value indicating if the Excel file columns should be auto sized to fit their
+        /// content, the way Excel's AutoFit does.
         /// Default is true.
         /// </summary>
         public bool AutoSizeColumns
@@ -57,7 +58,8 @@ namespace ExcelHelper.Configuration
         }
 
         /// <summary>
-        /// Gets or sets a value indicating the maximum column width for auto column sizing in twips
+        /// Gets or sets a value indicating the maximum column width for auto column sizing, in
+        /// characters as Excel shows column widths, or in pixels for ExcelHelper.C1. Default is no limit.
         /// </summary>
         public double MaxColumnWidth
         {

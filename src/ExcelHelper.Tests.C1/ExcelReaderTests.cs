@@ -31,9 +31,9 @@ namespace ExcelHelper.Tests
         {
             using (var stream = new MemoryStream()) {
                 // Create some test data to parse
-                const double n = 1.2;
+                double n = 1.2;
                 const int nsi = 3;
-                const double ns = 2.1;
+                double ns = 2.1;
                 var d = DateTime.Today;
                 const string c = "c";
                 var guid = Guid.NewGuid();

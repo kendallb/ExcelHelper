@@ -3,11 +3,11 @@
     <ProjectGuid>{968A4E7C-B1E9-457E-B1F9-A774E68926C6}</ProjectGuid>
     <RootNamespace>ExcelHelper</RootNamespace>
     <AssemblyName>ExcelHelper</AssemblyName>
-    <TargetFramework>net462</TargetFramework>
-    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <TargetFrameworks>net462;net8.0</TargetFrameworks>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <OutputPath>bin\$(Configuration)\</OutputPath>
     <SignAssembly>true</SignAssembly>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageId>AMain.ExcelHelper</PackageId>
     <Title>AMain.ExcelHelper</Title>
     <Authors>Kendall Bennett</Authors>
@@ -20,17 +20,15 @@
     <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>Excel ExcelHelper Reading Writing OpenXML BIFF8 BIFF5 ClosedXML ExcelDataReader</PackageTags>
-    <PackageReleaseNotes>Migrated to new C1.Excel library package which required some font handling API changes</PackageReleaseNotes>
+    <PackageReleaseNotes>Added .NET 8 support; the package now targets net462 and net8.0. On .NET 8 the reader registers the code page encodings ExcelDataReader needs to read Excel files. TimeSpan values read from Excel are rounded to the nearest millisecond, so .NET 8 returns the same values as .NET Framework. The writer now sizes columns the way Excel's AutoFit does, using a built in table of font widths instead of System.Drawing, so sizing works the same on any OS.</PackageReleaseNotes>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <DebugType>portable</DebugType>
     <DebugSymbols>true</DebugSymbols>
-    <DocumentationFile>bin\Debug\ExcelHelper.xml</DocumentationFile>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
     <DebugType>portable</DebugType>
     <DebugSymbols>true</DebugSymbols>
-    <DocumentationFile>bin\Release\ExcelHelper.xml</DocumentationFile>
   </PropertyGroup>
   <PropertyGroup>
     <AssemblyOriginatorKeyFile>..\ExcelHelper.snk</AssemblyOriginatorKeyFile>
@@ -60,5 +58,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\"/>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="TextMeasurement\FontWidths.bin" LogicalName="ExcelHelper.TextMeasurement.FontWidths.bin" />
   </ItemGroup>
 </Project>

@@ -14,6 +14,7 @@ using System.Linq.Expressions;
 using System.Reflection;
 using ClosedXML.Excel;
 using ExcelHelper.Configuration;
+using ExcelHelper.TextMeasurement;
 using ExcelHelper.TypeConversion;
 
 namespace ExcelHelper
@@ -23,6 +24,12 @@ namespace ExcelHelper
     /// </summary>
     public class ExcelWriter : IExcelWriter
     {
+        // ClosedXML adds this many characters to each column width when it saves the file
+        private const double ClosedXmlColumnWidthOffset = 0.710625;
+
+        // ClosedXML sized rows to this fraction of the line spacing, treating pixels as points
+        private const double ClosedXmlLineHeightScale = 0.85;
+
         private bool _disposed;
         private bool _closed;
         private readonly Stream _stream;
@@ -312,68 +319,122 @@ namespace ExcelHelper
         }
 
         /// <summary>
-        /// Adjusts all the column widths to match the content
+        /// Adjusts all the column widths to fit their content, the way Excel's AutoFit does
         /// </summary>
-        /// <param name="minWidth">Minimum width in twips</param>
-        /// <param name="maxWidth">Maximum width in twips</param>
+        /// <param name="minWidth">Minimum width in characters, as Excel shows column widths</param>
+        /// <param name="maxWidth">Maximum width in characters, as Excel shows column widths</param>
         public void AdjustColumnsToContent(
             double minWidth,
             double maxWidth)
         {
-            var columns = _sheet.Columns();
-            columns.AdjustToContents(minWidth, maxWidth);
+            AdjustColumnWidths(1, XLHelper.MaxRowNumber, minWidth, maxWidth);
         }
 
         /// <summary>
-        /// Adjusts all the column widths to match the content for specific rows
+        /// Adjusts all the column widths to fit the content of specific rows, the way Excel's AutoFit does
         /// </summary>
-        /// <param name="startRow">The row to start calculating the column width</param>
-        /// <param name="minWidth">Minimum width in twips</param>
-        /// <param name="maxWidth">Maximum width in twips</param>
+        /// <param name="startRow">The first row to measure, starting from 0</param>
+        /// <param name="minWidth">Minimum width in characters, as Excel shows column widths</param>
+        /// <param name="maxWidth">Maximum width in characters, as Excel shows column widths</param>
         public void AdjustColumnsToContent(
             int startRow,
             double minWidth,
             double maxWidth)
         {
-            var columns = _sheet.Columns();
-            columns.AdjustToContents(startRow + 1, minWidth, maxWidth);
+            AdjustColumnWidths(startRow + 1, XLHelper.MaxRowNumber, minWidth, maxWidth);
         }
 
         /// <summary>
-        /// Adjusts all the column widths to match the content for specific rows
+        /// Adjusts all the column widths to fit the content of specific rows, the way Excel's AutoFit does
         /// </summary>
-        /// <param name="startRow">The row to start calculating the column width</param>
-        /// <param name="endRow">The row to end calculating the column width (inclusive)</param>
-        /// <param name="minWidth">Minimum width in twips</param>
-        /// <param name="maxWidth">Maximum width in twips</param>
+        /// <param name="startRow">The first row to measure, starting from 0</param>
+        /// <param name="endRow">The last row to measure, starting from 0 (inclusive)</param>
+        /// <param name="minWidth">Minimum width in characters, as Excel shows column widths</param>
+        /// <param name="maxWidth">Maximum width in characters, as Excel shows column widths</param>
         public void AdjustColumnsToContent(
             int startRow,
             int endRow,
             double minWidth,
             double maxWidth)
         {
-            var columns = _sheet.Columns();
-            columns.AdjustToContents(startRow + 1, endRow + 1, minWidth, maxWidth);
+            AdjustColumnWidths(startRow + 1, endRow + 1, minWidth, maxWidth);
         }
 
         /// <summary>
-        /// Adjusts all the column widths to match the content
+        /// Sets the width of every column in use to fit its content, the way Excel's AutoFit does. Text is measured
+        /// with the built in font width table, so this works on any operating system. Widths are in ClosedXML's
+        /// units, which are characters of the default font.
         /// </summary>
-        /// <param name="minHeight">Minimum height in twips</param>
-        /// <param name="maxHeight">Maximum height in twips</param>
+        /// <param name="firstRow">First row to measure, starting from 1</param>
+        /// <param name="lastRow">Last row to measure, starting from 1</param>
+        /// <param name="minWidth">Minimum width</param>
+        /// <param name="maxWidth">Maximum width</param>
+        private void AdjustColumnWidths(
+            int firstRow,
+            int lastRow,
+            double minWidth,
+            double maxWidth)
+        {
+            // Excel reads column widths in digits of the Normal style's font, which ClosedXML always writes from
+            // its static default style rather than the workbook style
+            var normalFont = GetFontMetrics(XLWorkbook.DefaultStyle.Font);
+            foreach (var column in _sheet.Columns()) {
+                var widest = 0;
+                foreach (var cell in column.Column(firstRow, lastRow).CellsUsed()) {
+                    if (!cell.IsMerged()) {
+                        widest = Math.Max(widest, GetFontMetrics(cell.Style.Font).AutoFitWidth(cell.GetFormattedString()));
+                    }
+                }
+
+                // ClosedXML adds this to every width when it saves, so take it off to get the width we want
+                var width = widest > 0 ? ExcelFontMetrics.PixelsToColumnWidth(widest, normalFont) - ClosedXmlColumnWidthOffset : 0;
+                width = Math.Min(Math.Max(width, minWidth), maxWidth);
+                column.Width = width > 0 ? width : _sheet.ColumnWidth;
+            }
+        }
+
+        /// <summary>
+        /// Gets the metrics for a ClosedXML font
+        /// </summary>
+        private static ExcelFontMetrics GetFontMetrics(
+            IXLFontBase font)
+        {
+            return ExcelFontMetrics.Get(font.FontName, font.FontSize, font.Bold, font.Italic);
+        }
+
+        /// <summary>
+        /// Adjusts all the row heights to fit their content
+        /// </summary>
+        /// <param name="minHeight">Minimum height in points</param>
+        /// <param name="maxHeight">Maximum height in points</param>
         public void AdjustRowsToContent(
             double minHeight,
             double maxHeight)
         {
-            var rows = _sheet.Rows();
-            rows.AdjustToContents(minHeight, maxHeight);
+            // Same sizes as ClosedXML's AdjustToContents, which measured the line height with System.Drawing
+            foreach (var row in _sheet.Rows()) {
+                var height = minHeight;
+                foreach (var cell in row.CellsUsed()) {
+                    if (cell.IsMerged()) {
+                        continue;
+                    }
+                    // Excel shows a cell on one line unless it wraps text, which the writer never turns on
+                    var cellHeight = GetFontMetrics(cell.Style.Font).LineHeight * ClosedXmlLineHeightScale;
+                    if (cellHeight >= maxHeight) {
+                        height = maxHeight;
+                        break;
+                    }
+                    height = Math.Max(height, cellHeight);
+                }
+                row.Height = height > 0 ? height : _sheet.RowHeight;
+            }
         }
 
         /// <summary>
-        /// Set the size of a specific column in twips
+        /// Set the width of a specific column in characters, as Excel shows column widths
         /// </summary>
         /// <param name="col">Column to set the width for</param>
-        /// <param name="width">Width of the column in twips</param>
+        /// <param name="width">Width of the column in characters</param>
         public void SetColumnWidth(
             int col,
             double width)
@@ -383,10 +444,10 @@ namespace ExcelHelper
         }
 
         /// <summary>
-        /// Set the height of a specific row in twips
+        /// Set the height of a specific row in points
         /// </summary>
         /// <param name="row">Row to set the height for</param>
-        /// <param name="height">Height of the column in twips</param>
+        /// <param name="height">Height of the row in points</param>
         public void SetRowHeight(
             int row,
             double height)
@@ -584,8 +645,7 @@ namespace ExcelHelper
         {
             // ReSharper disable once UseNullPropagationWhenPossible
             if (_configuration.AutoSizeColumns && _sheet != null) {
-                var columns = _sheet.Columns();
-                columns.AdjustToContents(0, _configuration.MaxColumnWidth);
+                AdjustColumnWidths(1, XLHelper.MaxRowNumber, 0, _configuration.MaxColumnWidth);
             }
         }
 

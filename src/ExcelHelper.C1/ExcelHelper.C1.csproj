@@ -3,10 +3,10 @@
   <PropertyGroup>
     <ProjectGuid>{C4E9F9E4-FE67-4372-AA28-1A68043B693B}</ProjectGuid>
     <RootNamespace>ExcelHelper</RootNamespace>
-    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <OutputPath>bin\$(Configuration)\</OutputPath>
     <SignAssembly>true</SignAssembly>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageId>AMain.ExcelHelper.C1</PackageId>
     <Title>AMain.ExcelHelper.C1</Title>
     <Authors>Kendall Bennett</Authors>
@@ -19,18 +19,16 @@
     <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>Excel ExcelHelper Reading Writing OpenXML BIFF8 BIFF5 C1.Excel</PackageTags>
-    <PackageReleaseNotes>Migrated to new C1.Excel library package which required some font handling API changes</PackageReleaseNotes>
-    <TargetFramework>net48</TargetFramework>
+    <PackageReleaseNotes>Added .NET 8 support; the package now targets net48 and net8.0, on any OS. The writer now sizes columns the way Excel's AutoFit does, using a built in table of font widths instead of System.Drawing, so it no longer needs Windows or the fonts installed. TimeSpan values read from Excel are rounded to the nearest millisecond, so .NET 8 returns the same values as .NET Framework.</PackageReleaseNotes>
+    <TargetFrameworks>net48;net8.0</TargetFrameworks>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <DebugType>portable</DebugType>
     <DebugSymbols>true</DebugSymbols>
-    <DocumentationFile>bin\Debug\ExcelHelper.xml</DocumentationFile>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
     <DebugType>portable</DebugType>
     <DebugSymbols>true</DebugSymbols>
-    <DocumentationFile>bin\Release\ExcelHelper.xml</DocumentationFile>
   </PropertyGroup>
   <PropertyGroup>
     <AssemblyOriginatorKeyFile>..\ExcelHelper.snk</AssemblyOriginatorKeyFile>
@@ -123,6 +121,15 @@
     <Compile Include="..\ExcelHelper\ReflectionHelper.cs">
       <Link>ReflectionHelper.cs</Link>
     </Compile>
+    <Compile Include="..\ExcelHelper\TextMeasurement\ExcelFontMetrics.cs">
+      <Link>TextMeasurement\ExcelFontMetrics.cs</Link>
+    </Compile>
+    <Compile Include="..\ExcelHelper\TextMeasurement\FontFaceWidths.cs">
+      <Link>TextMeasurement\FontFaceWidths.cs</Link>
+    </Compile>
+    <Compile Include="..\ExcelHelper\TextMeasurement\FontWidthTable.cs">
+      <Link>TextMeasurement\FontWidthTable.cs</Link>
+    </Compile>
     <Compile Include="..\ExcelHelper\TypeConversion\BooleanConverter.cs">
       <Link>TypeConversion\BooleanConverter.cs</Link>
     </Compile>
@@ -205,6 +212,9 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="ExcelHelper.C1.gclicx" />
+    <EmbeddedResource Include="..\ExcelHelper\TextMeasurement\FontWidths.bin" LogicalName="ExcelHelper.TextMeasurement.FontWidths.bin">
+      <Link>TextMeasurement\FontWidths.bin</Link>
+    </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="C1.Excel">

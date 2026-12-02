@@ -26,6 +26,30 @@ namespace ExcelHelper.Tests.TypeConversion
         }
 
         [Test]
+        public void ConvertFromExcelRoundsTimeSpanToMillisecondsTest()
+        {
+            var converter = new TimeSpanConverter();
+            var typeConverterOptions = new TypeConverterOptions {
+                CultureInfo = CultureInfo.CurrentCulture
+            };
+            var baseTicks = new TimeSpan(45, 2, 3, 4, 5).Ticks;
+
+            // Below the midpoint rounds down, the midpoint and above round up
+            ClassicAssert.AreEqual(new TimeSpan(baseTicks), converter.ConvertFromExcel(typeConverterOptions, new TimeSpan(baseTicks - 1)));
+            ClassicAssert.AreEqual(new TimeSpan(baseTicks), converter.ConvertFromExcel(typeConverterOptions, new TimeSpan(baseTicks + 4999)));
+            ClassicAssert.AreEqual(new TimeSpan(baseTicks + 10000), converter.ConvertFromExcel(typeConverterOptions, new TimeSpan(baseTicks + 5000)));
+            ClassicAssert.AreEqual(new TimeSpan(baseTicks), converter.ConvertFromExcel(typeConverterOptions, new TimeSpan(baseTicks)));
+
+            // Negative spans round away from zero at the midpoint too
+            ClassicAssert.AreEqual(new TimeSpan(-baseTicks), converter.ConvertFromExcel(typeConverterOptions, new TimeSpan(-baseTicks - 4999)));
+            ClassicAssert.AreEqual(new TimeSpan(-baseTicks - 10000), converter.ConvertFromExcel(typeConverterOptions, new TimeSpan(-baseTicks - 5000)));
+
+            // Rounding past the end of the TimeSpan range throws rather than wrapping around
+            Assert.Throws<OverflowException>(() => converter.ConvertFromExcel(typeConverterOptions, TimeSpan.MaxValue));
+            Assert.Throws<OverflowException>(() => converter.ConvertFromExcel(typeConverterOptions, TimeSpan.MinValue));
+        }
+
+        [Test]
         public void ConvertToExcelTest()
         {
             var converter = new TimeSpanConverter();

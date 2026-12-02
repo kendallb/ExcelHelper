@@ -8,7 +8,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -16,6 +15,7 @@ using System.Linq.Expressions;
 using System.Reflection;
 using C1.Excel;
 using ExcelHelper.Configuration;
+using ExcelHelper.TextMeasurement;
 using ExcelHelper.TypeConversion;
 
 namespace ExcelHelper
@@ -30,11 +30,11 @@ namespace ExcelHelper
         private readonly Stream _stream;
         private C1XLBook _book;
         private XLSheet _sheet;
-        private Graphics _graphics;
         private ExcelFont _defaultFont;
         private int _row;
         private int _col;
         private float[] _colWidths;
+        private double?[] _setColWidths;
         private readonly Dictionary<Type, Delegate> _typeActions = new Dictionary<Type, Delegate>();
         private readonly ExcelConfiguration _configuration;
 
@@ -68,9 +68,6 @@ namespace ExcelHelper
             _book = new C1XLBook();
             _book.CompatibilityMode = CompatibilityMode.Excel2007;
             ChangeSheet(0);
-            if (_configuration.AutoSizeColumns) {
-                _graphics = Graphics.FromHwnd(IntPtr.Zero);
-            }
 
             // Set the default font to Calibri 11, which is the default in newer versions of office
             DefaultFont = new ExcelFont("Calibri", 11, ExcelFontStyle.Regular);
@@ -371,8 +368,10 @@ namespace ExcelHelper
             var count = _sheet.Columns.Count;
             if (_colWidths == null) {
                 _colWidths = new float[count];
+                _setColWidths = new double?[count];
             } else if (_colWidths.Length < count) {
                 Array.Resize(ref _colWidths, count);
+                Array.Resize(ref _setColWidths, count);
             }
 
             // Now process each column in turn and measure it
@@ -409,38 +408,25 @@ namespace ExcelHelper
                     if (style?.Font != null) {
                         font = style.Font;
                     }
-                    var fontStyle = FontStyle.Regular;
-                    if (font.Bold) {
-                        fontStyle |= FontStyle.Bold;
-                    }
-                    if (font.Italic) {
-                        fontStyle |= FontStyle.Italic;
-                    }
-                    if (font.Underline != XLUnderlineStyle.None) {
-                        fontStyle |= FontStyle.Underline;
-                    }
-                    if (font.Strikeout) {
-                        fontStyle |= FontStyle.Strikeout;
-                    }
+                    // Measure the text the way Excel's AutoFit does, using the built in font width table so it works
+                    // on any operating system. Underline and strikeout do not change the width.
+                    var width = ExcelFontMetrics.Get(font.FontName, font.FontSize, font.Bold, font.Italic).AutoFitWidth(text);
 
-                    // Measure string (with a little tolerance)
-                    using (var systemFont = new Font(font.FontName, font.FontSize, fontStyle)) {
-                        var size = _graphics.MeasureString(text + ".", systemFont);
-
-                        // Keep widest so far, capped to the maximum
-                        if (size.Width > _colWidths[i]) {
-                            _colWidths[i] = Math.Min(size.Width, maxWidth);
-                        }
+                    // Keep widest so far, capped to the maximum
+                    if (width > _colWidths[i]) {
+                        _colWidths[i] = Math.Min(width, maxWidth);
+                        _setColWidths[i] = null;
                     }
                 }
             }
         }
 
         /// <summary>
-        /// Adjusts all the column widths to match the content
+        /// Adjusts all the column widths to fit their content, the way Excel's AutoFit does.
+        /// The widths are set when the sheet is finished, and only if AutoSizeColumns is on.
         /// </summary>
-        /// <param name="minWidth">Minimum width in twips</param>
-        /// <param name="maxWidth">Maximum width in twips</param>
+        /// <param name="minWidth">Not used by this writer</param>
+        /// <param name="maxWidth">Maximum width in pixels</param>
         public void AdjustColumnsToContent(
             double minWidth,
             double maxWidth)
@@ -451,11 +437,12 @@ namespace ExcelHelper
         }
 
         /// <summary>
-        /// Adjusts all the column widths to match the content for specific rows
+        /// Adjusts all the column widths to fit the content of specific rows, the way Excel's AutoFit does.
+        /// The widths are set when the sheet is finished, and only if AutoSizeColumns is on.
         /// </summary>
-        /// <param name="startRow">The row to start calculating the column width</param>
-        /// <param name="minWidth">Minimum width in twips</param>
-        /// <param name="maxWidth">Maximum width in twips</param>
+        /// <param name="startRow">The first row to measure, starting from 0</param>
+        /// <param name="minWidth">Not used by this writer</param>
+        /// <param name="maxWidth">Maximum width in pixels</param>
         public void AdjustColumnsToContent(
             int startRow,
             double minWidth,
@@ -467,12 +454,13 @@ namespace ExcelHelper
         }
 
         /// <summary>
-        /// Adjusts all the column widths to match the content for specific rows
+        /// Adjusts all the column widths to fit the content of specific rows, the way Excel's AutoFit does.
+        /// The widths are set when the sheet is finished, and only if AutoSizeColumns is on.
         /// </summary>
-        /// <param name="startRow">The row to start calculating the column width</param>
-        /// <param name="endRow">The row to end calculating the column width (inclusive)</param>
-        /// <param name="minWidth">Minimum width in twips</param>
-        /// <param name="maxWidth">Maximum width in twips</param>
+        /// <param name="startRow">The first row to measure, starting from 0</param>
+        /// <param name="endRow">The last row to measure, starting from 0 (inclusive)</param>
+        /// <param name="minWidth">Not used by this writer</param>
+        /// <param name="maxWidth">Maximum width in pixels</param>
         public void AdjustColumnsToContent(
             int startRow,
             int endRow,
@@ -486,10 +474,11 @@ namespace ExcelHelper
         }
 
         /// <summary>
-        /// Adjusts all the column widths to match the content
+        /// Not supported by this writer
         /// </summary>
-        /// <param name="minHeight">Minimum height in twips</param>
-        /// <param name="maxHeight">Maximum height in twips</param>
+        /// <param name="minHeight">Minimum height</param>
+        /// <param name="maxHeight">Maximum height</param>
+        /// <exception cref="NotImplementedException">Always</exception>
         public void AdjustRowsToContent(
             double minHeight,
             double maxHeight)
@@ -498,7 +487,7 @@ namespace ExcelHelper
         }
 
         /// <summary>
-        /// Set the size of a specific column in twips
+        /// Set the width of a specific column in twips
         /// </summary>
         /// <param name="col">Column to set the width for</param>
         /// <param name="width">Width of the column in twips</param>
@@ -507,7 +496,9 @@ namespace ExcelHelper
             double width)
         {
             if (_configuration.AutoSizeColumns && _colWidths != null && col < _colWidths.Length) {
+                // Wider content measured later still widens the column. Otherwise it keeps exactly this width.
                 _colWidths[col] = C1XLBook.TwipsToPixels(width);
+                _setColWidths[col] = width;
             } else {
                 _sheet.Columns[col].Width = (int)width;
             }
@@ -517,7 +508,7 @@ namespace ExcelHelper
         /// Set the height of a specific row in twips
         /// </summary>
         /// <param name="row">Row to set the height for</param>
-        /// <param name="height">Height of the column in twips</param>
+        /// <param name="height">Height of the row in twips</param>
         public void SetRowHeight(
             int row,
             double height)
@@ -717,11 +708,30 @@ namespace ExcelHelper
         private void PerformColumnResize()
         {
             if (_configuration.AutoSizeColumns && _colWidths != null) {
+                // Excel reads column widths in digits of the default font, and C1 converts twips to digits with its
+                // own digit width, which differs from Excel's for some fonts. So work out the width in digits as
+                // Excel does, and give C1 the twips that it turns back into that width.
+                var font = _book.DefaultFont;
+                var normalFont = ExcelFontMetrics.Get(font.FontName, font.FontSize, font.Bold, font.Italic);
+                var twipsPerChar = _book.TwipsPerChar;
                 for (var i = 0; i < _colWidths.Length; i++) {
-                    _sheet.Columns[i].Width = C1XLBook.PixelsToTwips(_colWidths[i]);
+                    var setWidth = _setColWidths[i];
+                    if (setWidth.HasValue) {
+                        _sheet.Columns[i].Width = (int)setWidth.Value;
+                        continue;
+                    }
+
+                    // Leave columns with nothing to measure, such as formulas, at the default width rather than
+                    // hiding them with a width of zero
+                    if (_colWidths[i] <= 0) {
+                        continue;
+                    }
+                    var chars = ExcelFontMetrics.PixelsToColumnWidth(_colWidths[i], normalFont);
+                    _sheet.Columns[i].Width = (int)Math.Round(chars * twipsPerChar, MidpointRounding.AwayFromZero);
                 }
             }
             _colWidths = null;
+            _setColWidths = null;
         }
 
         /// <summary>
@@ -750,10 +760,8 @@ namespace ExcelHelper
 
             // Clean up and dispose of everything. We do it during the dispose as it makes it easier for us to measure the memory usage
             _book?.Dispose();
-            _graphics?.Dispose();
             _sheet = null;
             _book = null;
-            _graphics = null;
             _disposed = true;
         }
 

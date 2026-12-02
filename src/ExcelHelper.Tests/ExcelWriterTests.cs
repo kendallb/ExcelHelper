@@ -12,6 +12,7 @@ using System.Drawing;
 using System.IO;
 using ClosedXML.Excel;
 using ExcelHelper.Configuration;
+using ExcelHelper.TextMeasurement;
 using ExcelHelper.TypeConversion;
 using NUnit.Framework;
 using NUnit.Framework.Legacy;
@@ -91,14 +92,16 @@ namespace ExcelHelper.Tests
                         ClassicAssert.AreEqual(true, sheet.Column(8).Style.Font.Italic);
                         ClassicAssert.AreEqual(24.0, sheet.Column(8).Style.Font.FontSize);
 
-                        // Check some automatically sized column widths
-                        ClassicAssert.AreEqual(23.71, sheet.Column(3).Width);
-                        ClassicAssert.AreEqual(11.209999999999999, sheet.Column(4).Width);
+                        // Check some automatically sized column widths against the widths Excel 365 AutoFit picks
+                        // for the same cells, in pixels
+                        ClassicAssert.AreEqual(171, ExcelPixels(sheet.Column(3).Width));
+                        Assert.That(ExcelPixels(sheet.Column(4).Width), Is.EqualTo(81).Within(1));
 
-                        // Verify the overridden row and column sizes
+                        // Verify the overridden row size. Closing auto sizes every column again, so the column
+                        // overrides are replaced by the widths Excel picks.
                         ClassicAssert.AreEqual(600, sheet.Row(2).Height);
-                        ClassicAssert.AreEqual(8.8599999999999994, sheet.Column(2).Width);
-                        ClassicAssert.AreEqual(2.1899999999999999, sheet.Column(12).Width);
+                        ClassicAssert.AreEqual(62, ExcelPixels(sheet.Column(2).Width));
+                        ClassicAssert.AreEqual(14, ExcelPixels(sheet.Column(12).Width));
 
                         // Verify first row
                         ClassicAssert.AreEqual("one", sheet.Cell(1, 1).Value);
@@ -170,6 +173,99 @@ namespace ExcelHelper.Tests
                     }
                 }
             }
+        }
+
+        [Test]
+        public void AdjustColumnsToContentTest()
+        {
+            using (var stream = new MemoryStream()) {
+                using (var excel = new ExcelWriter(stream, new ExcelConfiguration { AutoSizeColumns = false })) {
+                    excel.WriteCell(0, 0, "Order Number");
+                    excel.WriteCell(0, 1, "Order Number", fontStyle: ExcelFontStyle.Bold, fontSize: 12, fontName: "Verdana");
+                    excel.WriteCell(0, 2, "two\nlines");
+                    excel.WriteCell(0, 3, "twolines");
+                    excel.WriteCell(0, 4, "The quick brown fox jumps over the lazy dog");
+                    excel.WriteCell(0, 5, "1");
+                    excel.WriteCell(1, 6, "Only in the second row, which is much wider than the first");
+                    excel.WriteCell(0, 6, "First");
+                    excel.AdjustColumnsToContent(0, 0, 2, 20);
+                    excel.Close();
+
+                    stream.Position = 0;
+                    using (var book = new XLWorkbook(stream)) {
+                        var sheet = book.Worksheets.Worksheet(1);
+
+                        // Widths Excel 365 AutoFit picks for these cells, in pixels
+                        ClassicAssert.AreEqual(98, ExcelPixels(sheet.Column(1).Width));
+                        Assert.That(ExcelPixels(sheet.Column(2).Width), Is.EqualTo(138).Within(1));
+
+                        // Without wrapping Excel shows both lines on one, with a box for the line feed
+                        var allLines = ExcelFontMetrics.Get("Calibri", 11, false, false).AutoFitWidth("two\nlines");
+                        ClassicAssert.AreEqual(allLines, ExcelPixels(sheet.Column(3).Width));
+                        Assert.That(allLines, Is.GreaterThan(ExcelPixels(sheet.Column(4).Width)));
+
+                        // Limited to the maximum and minimum, in characters
+                        ClassicAssert.AreEqual(20, sheet.Column(5).Width);
+                        ClassicAssert.AreEqual(2, sheet.Column(6).Width);
+
+                        // Only the rows asked for are measured
+                        var first = ExcelFontMetrics.Get("Calibri", 11, false, false).AutoFitWidth("First");
+                        ClassicAssert.AreEqual(first, ExcelPixels(sheet.Column(7).Width));
+                    }
+                }
+            }
+        }
+
+        [Test]
+        [Platform("Win")]
+        public void AdjustRowsToContentTest()
+        {
+            // Row heights match what ClosedXML's own AdjustToContents gives, which measures with System.Drawing and
+            // so only works on Windows. Without wrapping, Excel shows the two lines on one, and so do both.
+            void Write(IExcelWriter excel)
+            {
+                excel.WriteCell(0, 0, "Calibri 11");
+                excel.WriteCell(1, 0, "Arial 20", fontSize: 20, fontName: "Arial");
+                excel.WriteCell(2, 0, "Two\nlines", fontStyle: ExcelFontStyle.Bold, fontSize: 14, fontName: "Times New Roman");
+                excel.WriteCell(3, 0, "Verdana 9", fontStyle: ExcelFontStyle.Italic, fontSize: 9, fontName: "Verdana");
+                excel.WriteCell(3, 1, "Segoe UI 12", fontSize: 12, fontName: "Segoe UI");
+                excel.WriteCell(4, 0, "Tall", fontSize: 72);
+            }
+
+            using (var ours = new MemoryStream())
+            using (var closedXml = new MemoryStream()) {
+                using (var excel = new ExcelWriter(ours)) {
+                    Write(excel);
+                    excel.AdjustRowsToContent(0, 60);
+                }
+                using (var excel = new ExcelWriter(closedXml)) {
+                    Write(excel);
+                }
+
+                ours.Position = 0;
+                closedXml.Position = 0;
+                using (var expected = new XLWorkbook(closedXml))
+                using (var actual = new XLWorkbook(ours)) {
+                    expected.Worksheet(1).Rows().AdjustToContents(0.0, 60.0);
+                    for (var row = 1; row <= 5; row++) {
+                        Assert.That(actual.Worksheet(1).Row(row).Height, Is.EqualTo(expected.Worksheet(1).Row(row).Height).Within(0.05), $"row {row}");
+                    }
+                    ClassicAssert.AreEqual(60, actual.Worksheet(1).Row(5).Height);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Converts a column width read by ClosedXML to the width in pixels Excel shows, with the default Calibri 11
+        /// font, whose digits are 7 pixels wide
+        /// </summary>
+        private static int ExcelPixels(
+            double width)
+        {
+            // ClosedXML takes 0.710625 off the width in the file when it loads it
+            const int digitWidth = 7;
+            var fileWidth = width + 0.710625;
+            return (int)Math.Truncate((256 * fileWidth + Math.Truncate(128.0 / digitWidth)) / 256 * digitWidth);
         }
 
         [Test]

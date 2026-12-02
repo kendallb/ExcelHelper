@@ -106,32 +106,32 @@ namespace ExcelHelper
             ExcelAlignVertical? verticalAlign = null);
 
         /// <summary>
-        /// Adjusts all the column widths to match the content
+        /// Adjusts all the column widths to fit their content, the way Excel's AutoFit does
         /// </summary>
-        /// <param name="minWidth">Minimum width in twips</param>
-        /// <param name="maxWidth">Maximum width in twips</param>
+        /// <param name="minWidth">Minimum width in characters, as Excel shows it. Not used by ExcelHelper.C1.</param>
+        /// <param name="maxWidth">Maximum width in characters, as Excel shows it, or pixels for ExcelHelper.C1</param>
         void AdjustColumnsToContent(
             double minWidth = 0,
             double maxWidth = double.MaxValue);
 
         /// <summary>
-        /// Adjusts all the column widths to match the content for specific rows
+        /// Adjusts all the column widths to fit the content of specific rows, the way Excel's AutoFit does
         /// </summary>
-        /// <param name="startRow">The row to start calculating the column width</param>
-        /// <param name="minWidth">Minimum width in twips</param>
-        /// <param name="maxWidth">Maximum width in twips</param>
+        /// <param name="startRow">The first row to measure, starting from 0</param>
+        /// <param name="minWidth">Minimum width in characters, as Excel shows it. Not used by ExcelHelper.C1.</param>
+        /// <param name="maxWidth">Maximum width in characters, as Excel shows it, or pixels for ExcelHelper.C1</param>
         void AdjustColumnsToContent(
             int startRow,
             double minWidth = 0,
             double maxWidth = double.MaxValue);
 
         /// <summary>
-        /// Adjusts all the column widths to match the content for specific rows
+        /// Adjusts all the column widths to fit the content of specific rows, the way Excel's AutoFit does
         /// </summary>
-        /// <param name="startRow">The row to start calculating the column width</param>
-        /// <param name="endRow">The row to end calculating the column width (inclusive)</param>
-        /// <param name="minWidth">Minimum width in twips</param>
-        /// <param name="maxWidth">Maximum width in twips</param>
+        /// <param name="startRow">The first row to measure, starting from 0</param>
+        /// <param name="endRow">The last row to measure, starting from 0 (inclusive)</param>
+        /// <param name="minWidth">Minimum width in characters, as Excel shows it. Not used by ExcelHelper.C1.</param>
+        /// <param name="maxWidth">Maximum width in characters, as Excel shows it, or pixels for ExcelHelper.C1</param>
         void AdjustColumnsToContent(
             int startRow,
             int endRow,
@@ -139,28 +139,30 @@ namespace ExcelHelper
             double maxWidth = double.MaxValue);
 
         /// <summary>
-        /// Adjusts all the column widths to match the content
+        /// Adjusts all the row heights to fit their content. ExcelHelper.C1 does not support this, and throws
+        /// <see cref="NotImplementedException"/>.
         /// </summary>
-        /// <param name="minHeight">Minimum height in twips</param>
-        /// <param name="maxHeight">Maximum height in twips</param>
+        /// <param name="minHeight">Minimum height in points</param>
+        /// <param name="maxHeight">Maximum height in points</param>
         void AdjustRowsToContent(
             double minHeight = 0,
             double maxHeight = double.MaxValue);
 
         /// <summary>
-        /// Set the width of a specific column in twips
+        /// Set the width of a specific column in characters, as Excel shows column widths, or in twips for
+        /// ExcelHelper.C1
         /// </summary>
         /// <param name="col">Column to set the width for</param>
-        /// <param name="width">Width of the column in twips</param>
+        /// <param name="width">Width of the column in characters, or in twips for ExcelHelper.C1</param>
         void SetColumnWidth(
             int col,
             double width);
 
         /// <summary>
-        /// Set the height of a specific row in twips
+        /// Set the height of a specific row in points, or in twips for ExcelHelper.C1
         /// </summary>
         /// <param name="row">Row to set the height for</param>
-        /// <param name="height">Height of the column in twips</param>
+        /// <param name="height">Height of the row in points, or in twips for ExcelHelper.C1</param>
         void SetRowHeight(
             int row,
             double height);

@@ -108,7 +108,7 @@ namespace ExcelHelper
         /// <summary>
         /// Adjusts all the column widths to fit their content, the way Excel's AutoFit does
         /// </summary>
-        /// <param name="minWidth">Minimum width in characters, as Excel shows it. Not used by ExcelHelper.C1.</param>
+        /// <param name="minWidth">Minimum width in characters, as Excel shows it, or pixels for ExcelHelper.C1</param>
         /// <param name="maxWidth">Maximum width in characters, as Excel shows it, or pixels for ExcelHelper.C1</param>
         void AdjustColumnsToContent(
             double minWidth = 0,
@@ -118,7 +118,7 @@ namespace ExcelHelper
         /// Adjusts all the column widths to fit the content of specific rows, the way Excel's AutoFit does
         /// </summary>
         /// <param name="startRow">The first row to measure, starting from 0</param>
-        /// <param name="minWidth">Minimum width in characters, as Excel shows it. Not used by ExcelHelper.C1.</param>
+        /// <param name="minWidth">Minimum width in characters, as Excel shows it, or pixels for ExcelHelper.C1</param>
         /// <param name="maxWidth">Maximum width in characters, as Excel shows it, or pixels for ExcelHelper.C1</param>
         void AdjustColumnsToContent(
             int startRow,
@@ -130,7 +130,7 @@ namespace ExcelHelper
         /// </summary>
         /// <param name="startRow">The first row to measure, starting from 0</param>
         /// <param name="endRow">The last row to measure, starting from 0 (inclusive)</param>
-        /// <param name="minWidth">Minimum width in characters, as Excel shows it. Not used by ExcelHelper.C1.</param>
+        /// <param name="minWidth">Minimum width in characters, as Excel shows it, or pixels for ExcelHelper.C1</param>
         /// <param name="maxWidth">Maximum width in characters, as Excel shows it, or pixels for ExcelHelper.C1</param>
         void AdjustColumnsToContent(
             int startRow,

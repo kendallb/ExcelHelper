@@ -35,6 +35,9 @@ namespace ExcelHelper
         private int _col;
         private float[] _colWidths;
         private double?[] _setColWidths;
+
+        // The widest column Excel allows, in characters
+        private const double MaxExcelColumnWidth = 255;
         private readonly Dictionary<Type, Delegate> _typeActions = new Dictionary<Type, Delegate>();
         private readonly ExcelConfiguration _configuration;
 
@@ -355,16 +358,10 @@ namespace ExcelHelper
         }
 
         /// <summary>
-        /// Auto size the columns based on a specific row. If any columns in this row
-        /// are wider than the current maximum, the column sizes are increased.
+        /// Makes sure the running auto size widths cover every column in the sheet
         /// </summary>
-        /// <param name="row">Row to auto size the columns for</param>
-        /// <param name="maxWidth">Maximum allowed width</param>
-        private void AutoSizeColumnsForRow(
-            int row,
-            float maxWidth)
+        private void EnsureColumnWidths()
         {
-            // Allocate or resize the column sizes based on the column count
             var count = _sheet.Columns.Count;
             if (_colWidths == null) {
                 _colWidths = new float[count];
@@ -373,93 +370,107 @@ namespace ExcelHelper
                 Array.Resize(ref _colWidths, count);
                 Array.Resize(ref _setColWidths, count);
             }
+        }
 
-            // Now process each column in turn and measure it
+        /// <summary>
+        /// Gets the column width Excel's AutoFit picks for a cell
+        /// </summary>
+        /// <param name="row">Row of the cell</param>
+        /// <param name="col">Column of the cell</param>
+        /// <returns>Width in pixels, or 0 if the cell has nothing to measure</returns>
+        private int MeasureCell(
+            int row,
+            int col)
+        {
+            var cell = _sheet[row, col];
+            var value = cell.Value;
+            if (value == null) {
+                return 0;
+            }
+
+            // Format value if cell has a style with format set
+            string text;
+            var style = cell.Style ?? (_sheet.Rows[row].Style ?? _sheet.Columns[col].Style);
+            if (value.GetType() == typeof(bool)) {
+                // By default Excel formats boolean as uppercase
+                text = (bool)value ? "TRUE" : "FALSE";
+            } else if (style != null && style.Format.Length > 0 && value is IFormattable formattable) {
+                var fmt = XLStyle.FormatXLToDotNet(style.Format.ToUpperInvariant());
+                text = !string.IsNullOrEmpty(fmt) ? formattable.ToString(fmt, CultureInfo.CurrentCulture) : formattable.ToString();
+            } else {
+                text = value.ToString();
+            }
+
+            // Get font (default or style)
+            var font = _book.DefaultFont;
+            if (style?.Font != null) {
+                font = style.Font;
+            }
+
+            // Measure the text the way Excel's AutoFit does, using the built in font width table so it works on any
+            // operating system. Underline and strikeout do not change the width.
+            return ExcelFontMetrics.Get(font.FontName, font.FontSize, font.Bold, font.Italic).AutoFitWidth(text);
+        }
+
+        /// <summary>
+        /// Auto size the columns based on a specific row. If any columns in this row
+        /// are wider than the current maximum, the column sizes are increased.
+        /// </summary>
+        /// <param name="row">Row to auto size the columns for</param>
+        /// <param name="maxWidth">Maximum allowed width in pixels</param>
+        private void AutoSizeColumnsForRow(
+            int row,
+            float maxWidth)
+        {
+            EnsureColumnWidths();
+            var count = _sheet.Columns.Count;
             for (var i = 0; i < count; i++) {
-                var cell = _sheet[row, i];
-                var value = cell.Value;
-                if (value != null) {
-                    // Format value if cell has a style with format set
-                    string text;
-                    var style = cell.Style ?? (_sheet.Rows[row].Style ?? _sheet.Columns[i].Style);
-
-                    if (value.GetType() == typeof(bool)) {
-                        // By default Excel formats boolean as uppercase
-                        if ((bool)value) {
-                            text = "TRUE";
-                        } else {
-                            text = "FALSE";
-                        }
-                    } else {
-                        if (style != null && style.Format.Length > 0 && value is IFormattable formattable) {
-                            var fmt = XLStyle.FormatXLToDotNet(style.Format.ToUpperInvariant());
-                            if (!string.IsNullOrEmpty(fmt)) {
-                                text = formattable.ToString(fmt, CultureInfo.CurrentCulture);
-                            } else {
-                                text = formattable.ToString();
-                            }
-                        } else {
-                            text = value.ToString();
-                        }
-                    }
-
-                    // Get font (default or style)
-                    var font = _book.DefaultFont;
-                    if (style?.Font != null) {
-                        font = style.Font;
-                    }
-                    // Measure the text the way Excel's AutoFit does, using the built in font width table so it works
-                    // on any operating system. Underline and strikeout do not change the width.
-                    var width = ExcelFontMetrics.Get(font.FontName, font.FontSize, font.Bold, font.Italic).AutoFitWidth(text);
-
-                    // Keep widest so far, capped to the maximum
-                    if (width > _colWidths[i]) {
-                        _colWidths[i] = Math.Min(width, maxWidth);
-                        _setColWidths[i] = null;
-                    }
+                // Keep widest so far, capped to the maximum
+                var width = MeasureCell(row, i);
+                if (width > _colWidths[i]) {
+                    _colWidths[i] = Math.Min(width, maxWidth);
+                    _setColWidths[i] = null;
                 }
             }
         }
 
         /// <summary>
-        /// Adjusts all the column widths to fit their content, the way Excel's AutoFit does.
-        /// The widths are set when the sheet is finished, and only if AutoSizeColumns is on.
+        /// Adjusts all the column widths to fit their content, the way Excel's AutoFit does. If AutoSizeColumns is
+        /// on, the widths are set when the sheet is finished, and rows written later can still widen the columns.
         /// </summary>
-        /// <param name="minWidth">Not used by this writer</param>
+        /// <param name="minWidth">Minimum width in pixels</param>
         /// <param name="maxWidth">Maximum width in pixels</param>
         public void AdjustColumnsToContent(
             double minWidth,
             double maxWidth)
         {
-            for (var i = 0; i < _row; i++) {
-                AutoSizeColumnsForRow(i, (float)maxWidth);
-            }
+            AdjustColumnWidths(0, _row, minWidth, maxWidth);
         }
 
         /// <summary>
-        /// Adjusts all the column widths to fit the content of specific rows, the way Excel's AutoFit does.
-        /// The widths are set when the sheet is finished, and only if AutoSizeColumns is on.
+        /// Adjusts all the column widths to fit the content of specific rows, the way Excel's AutoFit does. If
+        /// AutoSizeColumns is on, the widths are set when the sheet is finished, and rows written later can still
+        /// widen the columns.
         /// </summary>
         /// <param name="startRow">The first row to measure, starting from 0</param>
-        /// <param name="minWidth">Not used by this writer</param>
+        /// <param name="minWidth">Minimum width in pixels</param>
         /// <param name="maxWidth">Maximum width in pixels</param>
         public void AdjustColumnsToContent(
             int startRow,
             double minWidth,
             double maxWidth)
         {
-            for (var i = startRow; i < _row; i++) {
-                AutoSizeColumnsForRow(i, (float)maxWidth);
-            }
+            AdjustColumnWidths(startRow, _row, minWidth, maxWidth);
         }
 
         /// <summary>
-        /// Adjusts all the column widths to fit the content of specific rows, the way Excel's AutoFit does.
-        /// The widths are set when the sheet is finished, and only if AutoSizeColumns is on.
+        /// Adjusts all the column widths to fit the content of specific rows, the way Excel's AutoFit does. If
+        /// AutoSizeColumns is on, the widths are set when the sheet is finished, and rows written later can still
+        /// widen the columns.
         /// </summary>
         /// <param name="startRow">The first row to measure, starting from 0</param>
         /// <param name="endRow">The last row to measure, starting from 0 (inclusive)</param>
-        /// <param name="minWidth">Not used by this writer</param>
+        /// <param name="minWidth">Minimum width in pixels</param>
         /// <param name="maxWidth">Maximum width in pixels</param>
         public void AdjustColumnsToContent(
             int startRow,
@@ -467,10 +478,70 @@ namespace ExcelHelper
             double minWidth,
             double maxWidth)
         {
-            endRow = Math.Min(endRow + 1, _row);
-            for (var i = startRow; i < endRow; i++) {
-                AutoSizeColumnsForRow(i, (float)maxWidth);
+            AdjustColumnWidths(startRow, Math.Min(endRow + 1, _row), minWidth, maxWidth);
+        }
+
+        /// <summary>
+        /// Sets the width of every column to fit the content of some rows, limited to a minimum and maximum. A
+        /// column with nothing to measure, such as formulas, gets the minimum width, or keeps its width if the
+        /// minimum is zero.
+        /// </summary>
+        /// <param name="firstRow">First row to measure, starting from 0</param>
+        /// <param name="endRow">Row after the last row to measure</param>
+        /// <param name="minWidth">Minimum width in pixels</param>
+        /// <param name="maxWidth">Maximum width in pixels</param>
+        private void AdjustColumnWidths(
+            int firstRow,
+            int endRow,
+            double minWidth,
+            double maxWidth)
+        {
+            var count = _sheet.Columns.Count;
+            var widths = new int[count];
+            for (var row = Math.Max(firstRow, 0); row < endRow; row++) {
+                for (var col = 0; col < count; col++) {
+                    widths[col] = Math.Max(widths[col], MeasureCell(row, col));
+                }
             }
+
+            if (_configuration.AutoSizeColumns) {
+                EnsureColumnWidths();
+            }
+            for (var col = 0; col < count; col++) {
+                var width = Math.Min(Math.Max(widths[col], minWidth), maxWidth);
+                if (!(width > 0)) {
+                    continue;
+                }
+                if (_configuration.AutoSizeColumns) {
+                    // Set when the sheet is finished, so rows written later can still widen the column. Only wider
+                    // content replaces a width set with SetColumnWidth, not the minimum.
+                    var current = _setColWidths[col].HasValue ? Math.Min(widths[col], maxWidth) : width;
+                    if (current > _colWidths[col]) {
+                        _colWidths[col] = (float)width;
+                        _setColWidths[col] = null;
+                    }
+                } else {
+                    SetColumnWidthInPixels(col, width);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Sets the width of a column to the width in pixels Excel shows
+        /// </summary>
+        /// <param name="col">Column to set the width for</param>
+        /// <param name="pixels">Width in pixels</param>
+        private void SetColumnWidthInPixels(
+            int col,
+            double pixels)
+        {
+            // Excel reads column widths in digits of the default font, and C1 converts twips to digits with its own
+            // digit width, which differs from Excel's for some fonts. So work out the width in digits as Excel does,
+            // and give C1 the twips that it turns back into that width.
+            var font = _book.DefaultFont;
+            var normalFont = ExcelFontMetrics.Get(font.FontName, font.FontSize, font.Bold, font.Italic);
+            var chars = Math.Min(ExcelFontMetrics.PixelsToColumnWidth(pixels, normalFont), MaxExcelColumnWidth);
+            _sheet.Columns[col].Width = (int)Math.Round(chars * _book.TwipsPerChar, MidpointRounding.AwayFromZero);
         }
 
         /// <summary>
@@ -495,12 +566,12 @@ namespace ExcelHelper
             int col,
             double width)
         {
-            if (_configuration.AutoSizeColumns && _colWidths != null && col < _colWidths.Length) {
+            _sheet.Columns[col].Width = (int)width;
+            if (_configuration.AutoSizeColumns) {
                 // Wider content measured later still widens the column. Otherwise it keeps exactly this width.
+                EnsureColumnWidths();
                 _colWidths[col] = C1XLBook.TwipsToPixels(width);
                 _setColWidths[col] = width;
-            } else {
-                _sheet.Columns[col].Width = (int)width;
             }
         }
 
@@ -708,12 +779,6 @@ namespace ExcelHelper
         private void PerformColumnResize()
         {
             if (_configuration.AutoSizeColumns && _colWidths != null) {
-                // Excel reads column widths in digits of the default font, and C1 converts twips to digits with its
-                // own digit width, which differs from Excel's for some fonts. So work out the width in digits as
-                // Excel does, and give C1 the twips that it turns back into that width.
-                var font = _book.DefaultFont;
-                var normalFont = ExcelFontMetrics.Get(font.FontName, font.FontSize, font.Bold, font.Italic);
-                var twipsPerChar = _book.TwipsPerChar;
                 for (var i = 0; i < _colWidths.Length; i++) {
                     var setWidth = _setColWidths[i];
                     if (setWidth.HasValue) {
@@ -726,8 +791,7 @@ namespace ExcelHelper
                     if (_colWidths[i] <= 0) {
                         continue;
                     }
-                    var chars = ExcelFontMetrics.PixelsToColumnWidth(_colWidths[i], normalFont);
-                    _sheet.Columns[i].Width = (int)Math.Round(chars * twipsPerChar, MidpointRounding.AwayFromZero);
+                    SetColumnWidthInPixels(i, _colWidths[i]);
                 }
             }
             _colWidths = null;

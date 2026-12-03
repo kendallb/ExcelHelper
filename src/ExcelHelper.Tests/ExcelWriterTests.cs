@@ -62,7 +62,7 @@ namespace ExcelHelper.Tests
                     excel.WriteCell(1, 10, "=2*3");
 
                     // Auto size the columns
-                    excel.AdjustColumnsToContent(0, 10000);
+                    excel.AdjustColumnsToContent(0, 0, 10000);
 
                     // Override some column and row sizes
                     excel.SetRowHeight(1, 600);

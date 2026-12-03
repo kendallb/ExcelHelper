@@ -12,6 +12,7 @@ using System.Drawing;
 using System.IO;
 using C1.Excel;
 using ExcelHelper.Configuration;
+using ExcelHelper.TextMeasurement;
 using ExcelHelper.TypeConversion;
 using NUnit.Framework;
 using NUnit.Framework.Legacy;
@@ -59,8 +60,8 @@ namespace ExcelHelper.Tests
                     excel.WriteCell(1, 9, new TimeSpan(1, 2, 3), "g");
                     excel.WriteCell(1, 10, "=2*3");
 
-                    // Auto size the columns
-                    excel.AdjustColumnsToContent(0, 10000);
+                    // Auto size the columns, starting from the first row
+                    excel.AdjustColumnsToContent(0, 0, 10000);
 
                     // Override some column and row sizes
                     excel.SetRowHeight(1, 600);
@@ -148,6 +149,98 @@ namespace ExcelHelper.Tests
                         ClassicAssert.AreEqual(3, book.Sheets.Count);
                         sheet = book.Sheets[2];
                         ClassicAssert.AreEqual("third sheet", sheet[0, 0].Value);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void AdjustColumnsToContentTest()
+        {
+            var calibri = ExcelFontMetrics.Get("Calibri", 11, false, false);
+            using (var stream = new MemoryStream()) {
+                // Without auto sizing the widths are set straight away, limited to the minimum and maximum
+                using (var excel = new ExcelWriter(stream, new ExcelConfiguration { AutoSizeColumns = false })) {
+                    excel.WriteCell(0, 0, "Order Number");
+                    excel.WriteCell(0, 1, "The quick brown fox jumps over the lazy dog");
+                    excel.WriteCell(0, 2, "1");
+                    excel.WriteCell(0, 3, "=1+2");
+                    excel.WriteCell(0, 4, "First");
+                    excel.WriteCell(1, 4, "Only in the second row, which is much wider than the first");
+                    excel.WriteCell(0, 5, "Not measured");
+                    excel.AdjustColumnsToContent(0, 0, 20, 100);
+                    excel.SetColumnWidth(5, 300);
+
+                    // With no minimum a formula column keeps the default width
+                    excel.ChangeSheet(1);
+                    excel.WriteCell(0, 0, "=1+2");
+                    excel.AdjustColumnsToContent(0, 0, 0, 100);
+
+                    // Widths stop at Excel's limit of 255 characters, and a width that is not a number is ignored
+                    excel.ChangeSheet(2);
+                    excel.WriteCell(0, 0, "x");
+                    excel.WriteCell(0, 1, "x");
+                    excel.AdjustColumnsToContent(0, 0, 100000, double.MaxValue);
+                    excel.AdjustColumnsToContent(0, 0, 0, double.NaN);
+                    excel.Close();
+
+                    stream.Position = 0;
+                    using (var book = new C1XLBook()) {
+                        book.Load(stream, FileFormat.OpenXml);
+                        var sheet = book.Sheets[0];
+
+                        // Width Excel 365 AutoFit picks, in pixels
+                        ClassicAssert.AreEqual(98, ExcelPixels(book, sheet.Columns[0].Width));
+
+                        // Limited to the maximum and minimum
+                        ClassicAssert.AreEqual(100, ExcelPixels(book, sheet.Columns[1].Width));
+                        Assert.That(calibri.AutoFitWidth("1"), Is.LessThan(20));
+                        ClassicAssert.AreEqual(20, ExcelPixels(book, sheet.Columns[2].Width));
+
+                        // A formula has nothing to measure, so it gets the minimum
+                        ClassicAssert.AreEqual(20, ExcelPixels(book, sheet.Columns[3].Width));
+
+                        // Only the rows asked for are measured
+                        ClassicAssert.AreEqual(calibri.AutoFitWidth("First"), ExcelPixels(book, sheet.Columns[4].Width));
+
+                        // A width set afterwards is kept
+                        ClassicAssert.AreEqual(300, sheet.Columns[5].Width);
+
+                        ClassicAssert.AreEqual(-1, book.Sheets[1].Columns[0].Width);
+                        sheet = book.Sheets[2];
+                        Assert.That((double)sheet.Columns[0].Width / book.TwipsPerChar, Is.EqualTo(255).Within(0.1));
+                        Assert.That((double)sheet.Columns[1].Width / book.TwipsPerChar, Is.EqualTo(255).Within(0.1));
+                    }
+                }
+            }
+
+            using (var stream = new MemoryStream()) {
+                // With auto sizing the minimum still applies when the sheet is finished, and columns only grow, so
+                // measuring again with no minimum does not narrow them
+                using (var excel = new ExcelWriter(stream)) {
+                    excel.WriteCell(0, 0, "short");
+                    excel.WriteCell(0, 1, "short");
+                    excel.WriteCell(0, 2, "=1+2");
+                    excel.WriteCell(0, 3, "=1+2");
+                    excel.WriteCell(0, 4, "short");
+
+                    // A width set before measuring is kept unless the content is wider, so a hidden column with
+                    // nothing to measure stays hidden, and a narrow one with text grows to the minimum
+                    excel.SetColumnWidth(3, 0);
+                    excel.SetColumnWidth(4, 30);
+                    excel.AdjustColumnsToContent(0, 0, 200, 1000);
+                    excel.AdjustColumnsToContent(0, 0, 0, 1000);
+                    excel.Close();
+
+                    stream.Position = 0;
+                    using (var book = new C1XLBook()) {
+                        book.Load(stream, FileFormat.OpenXml);
+                        var sheet = book.Sheets[0];
+                        ClassicAssert.AreEqual(200, ExcelPixels(book, sheet.Columns[0].Width));
+                        ClassicAssert.AreEqual(200, ExcelPixels(book, sheet.Columns[1].Width));
+                        ClassicAssert.AreEqual(200, ExcelPixels(book, sheet.Columns[2].Width));
+                        ClassicAssert.AreEqual(0, sheet.Columns[3].Width);
+                        ClassicAssert.AreEqual(200, ExcelPixels(book, sheet.Columns[4].Width));
                     }
                 }
             }

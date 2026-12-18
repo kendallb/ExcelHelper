@@ -28,6 +28,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MemoryTest.C1", "MemoryTest
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FontWidthGenerator", "FontWidthGenerator\FontWidthGenerator.csproj", "{D145A121-8A91-4CFA-BF88-CCAB0338F322}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MemoryTest.Net8", "MemoryTest.Net8\MemoryTest.Net8.csproj", "{BF3AFCE3-B323-450D-8312-461D644A90AF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MemoryTest.C1.Net8", "MemoryTest.C1.Net8\MemoryTest.C1.Net8.csproj", "{DEC8860F-1F1C-4A53-999E-705D8FD8AA47}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -62,6 +66,14 @@ Global
 		{D145A121-8A91-4CFA-BF88-CCAB0338F322}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{D145A121-8A91-4CFA-BF88-CCAB0338F322}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{D145A121-8A91-4CFA-BF88-CCAB0338F322}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BF3AFCE3-B323-450D-8312-461D644A90AF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BF3AFCE3-B323-450D-8312-461D644A90AF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BF3AFCE3-B323-450D-8312-461D644A90AF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BF3AFCE3-B323-450D-8312-461D644A90AF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DEC8860F-1F1C-4A53-999E-705D8FD8AA47}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DEC8860F-1F1C-4A53-999E-705D8FD8AA47}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DEC8860F-1F1C-4A53-999E-705D8FD8AA47}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DEC8860F-1F1C-4A53-999E-705D8FD8AA47}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

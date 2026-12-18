@@ -20,7 +20,7 @@
     <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>Excel ExcelHelper Reading Writing OpenXML BIFF8 BIFF5 ClosedXML ExcelDataReader</PackageTags>
-    <PackageReleaseNotes>Added .NET 8 support; the package now targets net462 and net8.0. On .NET 8 the reader registers the code page encodings ExcelDataReader needs to read Excel files. TimeSpan values read from Excel are rounded to the nearest millisecond, so .NET 8 returns the same values as .NET Framework. The writer now sizes columns the way Excel's AutoFit does, using a built in table of font widths instead of System.Drawing, so sizing works the same on any OS.</PackageReleaseNotes>
+    <PackageReleaseNotes>Updated to ClosedXML 0.105.1, DocumentFormat.OpenXml 3.5.1, ExcelDataReader 3.9.0, ExcelNumberFormat 1.2.0 and System.IO.Packaging 10.0.16. Writing uses much less memory with the newer ClosedXML and is faster. Values are stored as before: an empty string writes no cell, a float keeps its shortest decimal form, text with a leading apostrophe keeps it, and NaN and infinity are written as text. Column sizing formats numbers and dates with the culture of the current thread.</PackageReleaseNotes>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <DebugType>portable</DebugType>

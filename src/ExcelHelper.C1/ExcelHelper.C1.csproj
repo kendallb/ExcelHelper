@@ -19,7 +19,7 @@
     <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>Excel ExcelHelper Reading Writing OpenXML BIFF8 BIFF5 C1.Excel</PackageTags>
-    <PackageReleaseNotes>Added .NET 8 support; the package now targets net48 and net8.0, on any OS. The writer now sizes columns the way Excel's AutoFit does, using a built in table of font widths instead of System.Drawing, so it no longer needs Windows or the fonts installed. TimeSpan values read from Excel are rounded to the nearest millisecond, so .NET 8 returns the same values as .NET Framework.</PackageReleaseNotes>
+    <PackageReleaseNotes>Updated to C1.Excel 9.0.20251.173. Fixed "The ComponentOne license key is invalid or missing" and related exceptions when the first readers or writers in a process are created on several threads at once: the first C1 workbook is now created one thread at a time.</PackageReleaseNotes>
     <TargetFrameworks>net48;net8.0</TargetFrameworks>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">

@@ -68,7 +68,7 @@ namespace ExcelHelper
         {
             _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
             _stream = stream ?? throw new ArgumentNullException(nameof(stream));
-            _book = new C1XLBook();
+            _book = C1Books.Create();
             _book.CompatibilityMode = CompatibilityMode.Excel2007;
             ChangeSheet(0);
 

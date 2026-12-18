@@ -66,7 +66,7 @@ namespace ExcelHelper
             }
 
             _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
-            _book = new C1XLBook();
+            _book = C1Books.Create();
             try {
                 _book.Load(stream, FileFormat.OpenXml);
             } catch {

@@ -39,6 +39,9 @@
     <Compile Include="..\ExcelHelper.Tests\ExcelConfigurationTests.cs">
       <Link>ExcelConfigurationTests.cs</Link>
     </Compile>
+    <Compile Include="..\ExcelHelper.Tests\ParallelTests.cs">
+      <Link>ParallelTests.cs</Link>
+    </Compile>
     <Compile Include="..\ExcelHelper.Tests\ReflectionHelperTests.cs">
       <Link>ReflectionHelperTests.cs</Link>
     </Compile>

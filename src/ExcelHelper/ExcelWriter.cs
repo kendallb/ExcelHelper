@@ -8,6 +8,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Linq.Expressions;
@@ -68,7 +69,7 @@ namespace ExcelHelper
         {
             _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
             _stream = stream ?? throw new ArgumentNullException(nameof(stream));
-            _book = new XLWorkbook(XLEventTracking.Disabled);
+            _book = new XLWorkbook();
             ChangeSheet(0);
 
             // Set the default font to Calibri 11, which is the default in newer versions of office
@@ -232,7 +233,7 @@ namespace ExcelHelper
             // Clear the cell if the field is null
             var cell = _sheet.Cell(row + 1, col + 1);
             if (field == null) {
-                cell.SetValue((object)null);
+                cell.SetValue(Blank.Value);
                 return;
             }
 
@@ -257,12 +258,52 @@ namespace ExcelHelper
                     // Write as a formula if it starts with an equals sign
                     cell.FormulaA1 = s;
                 } else {
-                    cell.SetValue(s);
+                    SetCellValue(cell, s);
                 }
             } else if (converter.AcceptsNativeType) {
-                cell.SetValue(field);
+                SetCellValue(cell, field);
             } else {
-                cell.SetValue(converter.ConvertToExcel(options, field));
+                SetCellValue(cell, converter.ConvertToExcel(options, field));
+            }
+        }
+
+        /// <summary>
+        /// Sets the value of a cell. Null and the empty string leave the cell blank, so it is not written to the
+        /// file. Numbers, dates, time spans, booleans and strings are stored natively and anything else is stored as
+        /// its invariant string.
+        /// </summary>
+        /// <param name="cell">The cell to set</param>
+        /// <param name="value">The value to store</param>
+        private static void SetCellValue(
+            IXLCell cell,
+            object value)
+        {
+            // ClosedXML widens a float to a double, which shows its rounding error (1.1f becomes 1.10000002384186),
+            // so go through the shortest text that gives the same float
+            if (value is float f) {
+                value = double.Parse(f.ToString("R", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+            }
+
+            // Excel has no number for these and ClosedXML refuses them, so they are written as text
+            if (value is double d && (double.IsNaN(d) || double.IsInfinity(d))) {
+                value = d.ToString(CultureInfo.InvariantCulture);
+            }
+
+            var cellValue = XLCellValue.FromObject(value, CultureInfo.InvariantCulture);
+            if (!cellValue.IsText) {
+                cell.SetValue(cellValue);
+                return;
+            }
+            var text = cellValue.GetText();
+            if (text.Length == 0) {
+                cell.SetValue(Blank.Value);
+            } else if (text[0] == '\'') {
+                // ClosedXML takes a leading apostrophe off the text and marks the cell as having a quote prefix
+                // instead. Give it one to take off and clear the mark, so the text is stored as it was given.
+                cell.SetValue("'" + text);
+                cell.Style.IncludeQuotePrefix = false;
+            } else {
+                cell.SetValue(cellValue);
             }
         }
 
@@ -463,7 +504,7 @@ namespace ExcelHelper
         protected void WriteFieldNative(
             object field)
         {
-            _sheet.Cell(_row, _col++).SetValue(field);
+            SetCellValue(_sheet.Cell(_row, _col++), field);
         }
 
         /// <summary>
@@ -477,7 +518,7 @@ namespace ExcelHelper
             ITypeConverter converter,
             TypeConverterOptions typeConverterOptions)
         {
-            _sheet.Cell(_row, _col++).SetValue(converter.ConvertToExcel(typeConverterOptions, field));
+            SetCellValue(_sheet.Cell(_row, _col++), converter.ConvertToExcel(typeConverterOptions, field));
         }
 
         /// <summary>
@@ -494,10 +535,10 @@ namespace ExcelHelper
                 if (s != null && s.StartsWith("=")) {
                     cell.FormulaA1 = s;
                 } else {
-                    cell.SetValue(field);
+                    SetCellValue(cell, s);
                 }
             } else {
-                cell.SetValue(field);
+                SetCellValue(cell, field);
             }
         }
 
@@ -521,7 +562,7 @@ namespace ExcelHelper
             // Write the header fields
             foreach (var property in properties) {
                 if (CanWrite(property)) {
-                    _sheet.Cell(_row, _col++).SetValue(property.Data.Names.FirstOrDefault());
+                    SetCellValue(_sheet.Cell(_row, _col++), property.Data.Names.FirstOrDefault());
                 }
             }
 

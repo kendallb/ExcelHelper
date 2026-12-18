@@ -100,9 +100,9 @@ namespace ExcelHelper.Tests
 
                         // Check the first record
                         ClassicAssert.AreEqual("1", sheet.Cell(2, 1).Value);
-                        ClassicAssert.AreEqual("", sheet.Cell(2, 2).Value);
-                        ClassicAssert.AreEqual("", sheet.Cell(2, 3).Value);
-                        ClassicAssert.AreEqual("", sheet.Cell(2, 4).Value);
+                        ClassicAssert.IsTrue(sheet.Cell(2, 2).Value.IsBlank);
+                        ClassicAssert.IsTrue(sheet.Cell(2, 3).Value.IsBlank);
+                        ClassicAssert.IsTrue(sheet.Cell(2, 4).Value.IsBlank);
                     }
                 }
             }

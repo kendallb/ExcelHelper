@@ -218,7 +218,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="C1.Excel">
-      <Version>9.0.20251.144</Version>
+      <Version>9.0.20251.173</Version>
     </PackageReference>
   </ItemGroup>
 </Project>

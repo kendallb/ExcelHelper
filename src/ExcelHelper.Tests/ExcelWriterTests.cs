@@ -158,7 +158,7 @@ namespace ExcelHelper.Tests
                         ClassicAssert.AreEqual("true", sheet.Cell(2, 7).GetFormattedString());
                         ClassicAssert.AreEqual("false", sheet.Cell(2, 8).Value);
                         ClassicAssert.AreEqual("false", sheet.Cell(2, 8).GetFormattedString());
-                        ClassicAssert.AreEqual("", sheet.Cell(2, 9).Value);
+                        ClassicAssert.IsTrue(sheet.Cell(2, 9).Value.IsBlank);
                         ClassicAssert.AreEqual("01:02:03", sheet.Cell(2, 10).Value);
                         ClassicAssert.AreEqual("01:02:03", sheet.Cell(2, 10).GetFormattedString());
                         ClassicAssert.AreEqual("", sheet.Cell(2, 10).Style.NumberFormat.Format);
@@ -217,42 +217,113 @@ namespace ExcelHelper.Tests
         }
 
         [Test]
-        [Platform("Win")]
         public void AdjustRowsToContentTest()
         {
-            // Row heights match what ClosedXML's own AdjustToContents gives, which measures with System.Drawing and
-            // so only works on Windows. Without wrapping, Excel shows the two lines on one, and so do both.
-            void Write(IExcelWriter excel)
-            {
-                excel.WriteCell(0, 0, "Calibri 11");
-                excel.WriteCell(1, 0, "Arial 20", fontSize: 20, fontName: "Arial");
-                excel.WriteCell(2, 0, "Two\nlines", fontStyle: ExcelFontStyle.Bold, fontSize: 14, fontName: "Times New Roman");
-                excel.WriteCell(3, 0, "Verdana 9", fontStyle: ExcelFontStyle.Italic, fontSize: 9, fontName: "Verdana");
-                excel.WriteCell(3, 1, "Segoe UI 12", fontSize: 12, fontName: "Segoe UI");
-                excel.WriteCell(4, 0, "Tall", fontSize: 72);
-            }
-
-            using (var ours = new MemoryStream())
-            using (var closedXml = new MemoryStream()) {
-                using (var excel = new ExcelWriter(ours)) {
-                    Write(excel);
+            // Row heights are the ones ClosedXML 0.96's own AdjustToContents gave, which measured with System.Drawing.
+            // Newer versions of ClosedXML measure differently (14.25 for Calibri 11, where Excel uses 15), so the
+            // heights are listed here. Without wrapping, Excel shows the two lines on one, and so does the writer.
+            var expected = new[] { 15.218099, 25.322917, 17.571094, 18.089062, 60 };
+            using (var stream = new MemoryStream()) {
+                using (var excel = new ExcelWriter(stream)) {
+                    excel.WriteCell(0, 0, "Calibri 11");
+                    excel.WriteCell(1, 0, "Arial 20", fontSize: 20, fontName: "Arial");
+                    excel.WriteCell(2, 0, "Two\nlines", fontStyle: ExcelFontStyle.Bold, fontSize: 14, fontName: "Times New Roman");
+                    excel.WriteCell(3, 0, "Verdana 9", fontStyle: ExcelFontStyle.Italic, fontSize: 9, fontName: "Verdana");
+                    excel.WriteCell(3, 1, "Segoe UI 12", fontSize: 12, fontName: "Segoe UI");
+                    excel.WriteCell(4, 0, "Tall", fontSize: 72);
                     excel.AdjustRowsToContent(0, 60);
                 }
-                using (var excel = new ExcelWriter(closedXml)) {
-                    Write(excel);
-                }
 
-                ours.Position = 0;
-                closedXml.Position = 0;
-                using (var expected = new XLWorkbook(closedXml))
-                using (var actual = new XLWorkbook(ours)) {
-                    expected.Worksheet(1).Rows().AdjustToContents(0.0, 60.0);
+                stream.Position = 0;
+                using (var actual = new XLWorkbook(stream)) {
                     for (var row = 1; row <= 5; row++) {
-                        Assert.That(actual.Worksheet(1).Row(row).Height, Is.EqualTo(expected.Worksheet(1).Row(row).Height).Within(0.05), $"row {row}");
+                        Assert.That(actual.Worksheet(1).Row(row).Height, Is.EqualTo(expected[row - 1]).Within(0.000001), $"row {row}");
                     }
-                    ClassicAssert.AreEqual(60, actual.Worksheet(1).Row(5).Height);
                 }
             }
+        }
+
+        [Test]
+        public void EmptyStringIsBlankTest()
+        {
+            // An empty string leaves the cell out of the file, the same as null, as it always has
+            using (var stream = new MemoryStream()) {
+                using (var excel = new ExcelWriter(stream)) {
+                    excel.WriteCell(0, 0, "");
+                    excel.WriteCell(0, 1, "text");
+                    excel.ChangeSheet(1);
+                    excel.WriteRecords(new[] { new EmptyStringRecord { Empty = "", Text = "text" } }, false);
+                }
+
+                stream.Position = 0;
+                using (var book = new XLWorkbook(stream)) {
+                    ClassicAssert.IsTrue(book.Worksheet(1).Cell(1, 1).Value.IsBlank);
+                    ClassicAssert.AreEqual("text", book.Worksheet(1).Cell(1, 2).Value);
+                    ClassicAssert.AreEqual(1, System.Linq.Enumerable.Count<IXLCell>(book.Worksheet(1).CellsUsed()));
+                    ClassicAssert.IsTrue(book.Worksheet(2).Cell(1, 1).Value.IsBlank);
+                    ClassicAssert.AreEqual("text", book.Worksheet(2).Cell(1, 2).Value);
+                    ClassicAssert.AreEqual(1, System.Linq.Enumerable.Count<IXLCell>(book.Worksheet(2).CellsUsed()));
+                }
+            }
+        }
+
+        private class EmptyStringRecord
+        {
+            public string Empty { get; set; }
+            public string Text { get; set; }
+        }
+
+        [Test]
+        public void ValuesStoredAsGivenTest()
+        {
+            // Values that newer versions of ClosedXML would change or refuse, written both ways
+            using (var stream = new MemoryStream()) {
+                using (var excel = new ExcelWriter(stream)) {
+                    excel.WriteCell(0, 0, "'123");
+                    excel.WriteCell(0, 1, "''two");
+                    excel.WriteCell(0, 2, 1.1f);
+                    excel.WriteCell(0, 3, (float?)0.3f);
+                    excel.WriteCell(0, 4, double.NaN);
+                    excel.WriteCell(0, 5, double.PositiveInfinity);
+                    excel.WriteCell(0, 6, float.NegativeInfinity);
+                    excel.ChangeSheet(1);
+                    excel.WriteRecords(new[] { new AsGivenRecord { Quoted = "'123", Single = 1.1f, NotANumber = double.NaN } }, false);
+                }
+
+                stream.Position = 0;
+                using (var book = new XLWorkbook(stream)) {
+                    var sheet = book.Worksheet(1);
+                    ClassicAssert.AreEqual("'123", sheet.Cell(1, 1).Value);
+                    ClassicAssert.IsFalse(sheet.Cell(1, 1).Style.IncludeQuotePrefix);
+                    ClassicAssert.AreEqual("''two", sheet.Cell(1, 2).Value);
+                    ClassicAssert.AreEqual(1.1, sheet.Cell(1, 3).Value);
+                    ClassicAssert.AreEqual(0.3, sheet.Cell(1, 4).Value);
+                    ClassicAssert.AreEqual("NaN", sheet.Cell(1, 5).Value);
+                    ClassicAssert.AreEqual("Infinity", sheet.Cell(1, 6).Value);
+                    ClassicAssert.AreEqual("-Infinity", sheet.Cell(1, 7).Value);
+                    sheet = book.Worksheet(2);
+                    ClassicAssert.AreEqual("'123", sheet.Cell(1, 1).Value);
+                    ClassicAssert.IsFalse(sheet.Cell(1, 1).Style.IncludeQuotePrefix);
+                    ClassicAssert.AreEqual(1.1, sheet.Cell(1, 2).Value);
+                    ClassicAssert.AreEqual("NaN", sheet.Cell(1, 3).Value);
+                }
+
+                // Another reader gets the apostrophe as well
+                stream.Position = 0;
+                using (var excel = new ExcelReader(stream)) {
+                    ClassicAssert.IsTrue(excel.ReadRow());
+                    ClassicAssert.AreEqual("'123", excel.GetColumn<string>(0));
+                    ClassicAssert.AreEqual("''two", excel.GetColumn<string>(1));
+                    ClassicAssert.AreEqual(1.1, excel.GetColumn<double>(2));
+                }
+            }
+        }
+
+        private class AsGivenRecord
+        {
+            public string Quoted { get; set; }
+            public float Single { get; set; }
+            public double NotANumber { get; set; }
         }
 
         /// <summary>
@@ -385,7 +456,7 @@ namespace ExcelHelper.Tests
             ClassicAssert.AreEqual(12.34, sheet.Cell(row, 6).Value);
             ClassicAssert.AreEqual(date, sheet.Cell(row, 7).Value);
             ClassicAssert.AreEqual("", sheet.Cell(row, 8).Style.DateFormat.Format);    // TODO: Do we need a different default here for dates?
-            ClassicAssert.AreEqual("", sheet.Cell(row, 8).Value);
+            ClassicAssert.IsTrue(sheet.Cell(row, 8).Value.IsBlank);
             ClassicAssert.AreEqual("1+2", sheet.Cell(row, 9).FormulaA1);
             ClassicAssert.AreEqual((double)3, sheet.Cell(row, 9).Value);
             row++;
@@ -399,7 +470,7 @@ namespace ExcelHelper.Tests
             ClassicAssert.AreEqual(43.21, sheet.Cell(row, 6).Value);
             ClassicAssert.AreEqual(yesterday, sheet.Cell(row, 7).Value);
             ClassicAssert.AreEqual("", sheet.Cell(row, 7).Style.DateFormat.Format);    // TODO: Do we need a different default here for dates?
-            ClassicAssert.AreEqual("", sheet.Cell(row, 8).Value);
+            ClassicAssert.IsTrue(sheet.Cell(row, 8).Value.IsBlank);
             ClassicAssert.AreEqual("not a formula", sheet.Cell(row, 9).Value);
         }
 
@@ -509,10 +580,10 @@ namespace ExcelHelper.Tests
                         ClassicAssert.AreEqual("Work State", sheet.Cell(2, 10).Value);
                         ClassicAssert.AreEqual("Work Zip", sheet.Cell(2, 11).Value);
                         ClassicAssert.AreEqual(3.0, sheet.Cell(2, 12).Value);
-                        ClassicAssert.AreEqual("", sheet.Cell(2, 13).Value);
-                        ClassicAssert.AreEqual("", sheet.Cell(2, 14).Value);
-                        ClassicAssert.AreEqual("", sheet.Cell(2, 15).Value);
-                        ClassicAssert.AreEqual("", sheet.Cell(2, 16).Value);
+                        ClassicAssert.IsTrue(sheet.Cell(2, 13).Value.IsBlank);
+                        ClassicAssert.IsTrue(sheet.Cell(2, 14).Value.IsBlank);
+                        ClassicAssert.IsTrue(sheet.Cell(2, 15).Value.IsBlank);
+                        ClassicAssert.IsTrue(sheet.Cell(2, 16).Value.IsBlank);
                         ClassicAssert.AreEqual(0.0, sheet.Cell(2, 17).Value);
                     }
                 }
@@ -537,9 +608,9 @@ namespace ExcelHelper.Tests
                     using (var book = new XLWorkbook(stream)) {
                         var sheet = book.Worksheets.Worksheet(1);
                         ClassicAssert.AreEqual("ID", sheet.Cell(1, 1).Value);
-                        ClassicAssert.AreEqual("", sheet.Cell(1, 2).Value);
+                        ClassicAssert.IsTrue(sheet.Cell(1, 2).Value.IsBlank);
                         ClassicAssert.AreEqual((double)1, sheet.Cell(2, 1).Value);
-                        ClassicAssert.AreEqual("", sheet.Cell(2, 2).Value);
+                        ClassicAssert.IsTrue(sheet.Cell(2, 2).Value.IsBlank);
                     }
                 }
             }

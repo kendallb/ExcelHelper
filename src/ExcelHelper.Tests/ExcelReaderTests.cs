@@ -58,8 +58,8 @@ namespace ExcelHelper.Tests
                     sheet.Cell(1, 6).SetValue(true);
                     sheet.Cell(1, 7).SetValue("true");
                     sheet.Cell(1, 8).SetValue("yes");
-                    sheet.Cell(1, 9).SetValue(c);
-                    sheet.Cell(1, 10).SetValue((object)null);
+                    sheet.Cell(1, 9).SetValue(c.ToString());
+                    sheet.Cell(1, 10).SetValue(Blank.Value);
                     sheet.Cell(1, 11).SetValue(guid.ToString());
                     sheet.Cell(1, 12).SetValue(ts);
                     sheet.Cell(1, 13).SetValue(ts.ToString());
@@ -475,7 +475,7 @@ namespace ExcelHelper.Tests
             sheet.Cell(row, 6).SetValue(true);
             sheet.Cell(row, 7).SetValue(1 * 3.0);
             sheet.Cell(row, 8).SetValue(date.AddDays(1));
-            sheet.Cell(row, 9).SetValue((object)null);
+            sheet.Cell(row, 9).SetValue(Blank.Value);
             if (optionalReadValue != null) {
                 sheet.Cell(row, 10).SetValue(optionalReadValue);
             }
@@ -496,7 +496,7 @@ namespace ExcelHelper.Tests
                 sheet.Cell(row, 6).SetValue(false);
                 sheet.Cell(row, 7).SetValue(2 * 3.0);
                 sheet.Cell(row, 8).SetValue(date.AddDays(2));
-                sheet.Cell(row, 9).SetValue((object)null);
+                sheet.Cell(row, 9).SetValue(Blank.Value);
                 if (optionalReadValue != null) {
                     sheet.Cell(row, 10).SetValue(optionalReadValue);
                 }
@@ -512,7 +512,7 @@ namespace ExcelHelper.Tests
             sheet.Cell(row, 6).SetValue(false);
             sheet.Cell(row, 7).SetValue(2 * 3.0);
             sheet.Cell(row, 8).SetValue(date.AddDays(2));
-            sheet.Cell(row, 9).SetValue((object)null);
+            sheet.Cell(row, 9).SetValue(Blank.Value);
             if (optionalReadValue != null) {
                 sheet.Cell(row, 10).SetValue(optionalReadValue);
             }
@@ -788,13 +788,13 @@ namespace ExcelHelper.Tests
 
                     // Write the first record
                     sheet.Cell(2, 1).SetValue("string");
-                    sheet.Cell(2, 2).SetValue((object)null);
-                    sheet.Cell(2, 3).SetValue((object)null);
+                    sheet.Cell(2, 2).SetValue(Blank.Value);
+                    sheet.Cell(2, 3).SetValue(Blank.Value);
 
                     // Write the second record
-                    sheet.Cell(3, 1).SetValue((object)null);
+                    sheet.Cell(3, 1).SetValue(Blank.Value);
                     sheet.Cell(3, 2).SetValue(2);
-                    sheet.Cell(3, 3).SetValue(guid);
+                    sheet.Cell(3, 3).SetValue(guid.ToString());
 
                     // Save it to the stream
                     book.SaveAs(stream);
@@ -946,12 +946,12 @@ namespace ExcelHelper.Tests
                     sheet.Cell(1, 2).SetValue("StringColumn");
 
                     // Write the first record
-                    sheet.Cell(2, 1).SetValue((object)null);
+                    sheet.Cell(2, 1).SetValue(Blank.Value);
                     sheet.Cell(2, 2).SetValue("some string");
 
                     // Write the second record
                     sheet.Cell(3, 1).SetValue(1);
-                    sheet.Cell(3, 2).SetValue((object)null);
+                    sheet.Cell(3, 2).SetValue(Blank.Value);
 
                     // Save it to the stream
                     book.SaveAs(stream);
